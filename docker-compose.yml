@@ -1,0 +1,42 @@
+# PostgreSQL + Adminer для МебельСервис
+# Запуск: docker compose up -d  или  ./docker-db.sh up
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: furniture-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-furniture_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-furniture123}
+      POSTGRES_DB: ${POSTGRES_DB:-furniture_service}
+    ports:
+      - "${POSTGRES_PORT:-5435}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-furniture_admin} -d ${POSTGRES_DB:-furniture_service}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  adminer:
+    image: adminer:4
+    container_name: furniture-adminer
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${ADMINER_PORT:-8888}:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+      ADMINER_DESIGN: pepa-linha-dark
+
+volumes:
+  postgres_data:

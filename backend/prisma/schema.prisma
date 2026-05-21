@@ -1,0 +1,197 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Role {
+  id          Int     @id @default(autoincrement())
+  code        String  @unique
+  name        String
+  description String?
+  users       User[]
+  @@map("roles")
+}
+
+model User {
+  id           Int            @id @default(autoincrement())
+  email        String         @unique
+  phone        String         @unique
+  firstName   String         @map("first_name")
+  lastName     String         @map("last_name")
+  passwordHash String         @map("password_hash")
+  roleId       Int            @map("role_id")
+  isLocked     Boolean        @default(false) @map("is_locked")
+  address      String?
+  createdAt    DateTime       @default(now()) @map("created_at")
+  
+  role         Role           @relation(fields: [roleId], references: [id])
+  clientProfile ClientProfile?
+  orders       Order[]        @relation("ClientOrders")
+  assignedTasks Order[]       @relation("MasterOrders")
+  statusChanges StatusHistory[]
+  notifications Notification[]
+  payments     Payment[]
+  reviews      OrderReview[]
+  @@map("users")
+}
+
+model ClientProfile {
+  id          Int       @id @default(autoincrement())
+  userId      Int       @unique @map("user_id")
+  address     String?
+  firstOrder  DateTime? @map("first_order")
+  note        String?
+  
+  user        User      @relation(fields: [userId], references: [id])
+  @@map("client_profiles")
+}
+
+model FurnitureCategory {
+  id            Int     @id @default(autoincrement())
+  name          String
+  basePrice     Decimal @map("base_price") @db.Decimal(10, 2)
+  description   String?
+  imageUrl      String? @map("image_url")
+
+  orders        Order[]
+  @@map("furniture_categories")
+}
+
+model OrderStatus {
+  id        Int            @id @default(autoincrement())
+  code      String         @unique
+  name      String
+  sortOrder Int            @default(0) @map("sort_order")
+  
+  orders    Order[]
+  history   StatusHistory[]
+  @@map("order_statuses")
+}
+
+model Order {
+  id            Int               @id @default(autoincrement())
+  clientId      Int               @map("client_id")
+  masterId      Int?              @map("master_id")
+  categoryId    Int?              @map("category_id")
+  furnitureType String            @map("furniture_type")
+  defectDesc    String            @map("defect_desc")
+  pickupAddress String?           @map("pickup_address")
+  deliveryAddress String?         @map("delivery_address")
+  selfDelivery  Boolean           @default(false) @map("self_delivery")
+  repairPrice   Decimal           @default(0) @map("repair_price") @db.Decimal(10,2)
+  createdAt     DateTime          @default(now()) @map("created_at")
+  desiredDate   DateTime?         @map("desired_date")
+  completedDate DateTime?         @map("completed_date")
+  statusId      Int               @map("status_id")
+  totalCost     Decimal           @default(0) @map("total_cost") @db.Decimal(10,2)
+  isPaid        Boolean           @default(false) @map("is_paid")
+  
+  client        User              @relation("ClientOrders", fields: [clientId], references: [id])
+  master        User?             @relation("MasterOrders", fields: [masterId], references: [id])
+  category      FurnitureCategory? @relation(fields: [categoryId], references: [id])
+  status        OrderStatus       @relation(fields: [statusId], references: [id])
+  photos        Photo[]
+  writeOffs     MaterialWriteOff[]
+  statusHistory StatusHistory[]
+  payments      Payment[]
+  review        OrderReview?
+  @@map("orders")
+}
+
+model OrderReview {
+  id        Int      @id @default(autoincrement())
+  orderId   Int      @unique @map("order_id")
+  userId    Int      @map("user_id")
+  rating    Int
+  comment   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@map("order_reviews")
+}
+
+model Material {
+  id            Int                @id @default(autoincrement())
+  name          String
+  article       String             @unique
+  unit          String
+  quantity      Float              @default(0)
+  purchasePrice Decimal            @map("purchase_price") @db.Decimal(10,2)
+  minStock      Float              @default(0) @map("min_stock")
+  
+  writeOffs     MaterialWriteOff[]
+  @@map("materials")
+}
+
+model MaterialWriteOff {
+  id         Int      @id @default(autoincrement())
+  orderId    Int      @map("order_id")
+  materialId Int      @map("material_id")
+  quantity   Float
+  createdAt  DateTime @default(now()) @map("created_at")
+  
+  order      Order    @relation(fields: [orderId], references: [id])
+  material   Material @relation(fields: [materialId], references: [id])
+  @@map("material_writeoffs")
+}
+
+model StatusHistory {
+  id        Int         @id @default(autoincrement())
+  orderId   Int         @map("order_id")
+  statusId  Int         @map("status_id")
+  changedAt DateTime    @default(now()) @map("changed_at")
+  changedBy Int?        @map("changed_by")
+  
+  order     Order       @relation(fields: [orderId], references: [id])
+  status    OrderStatus @relation(fields: [statusId], references: [id])
+  user      User?       @relation(fields: [changedBy], references: [id])
+  @@map("status_history")
+}
+
+model Photo {
+  id         Int      @id @default(autoincrement())
+  orderId    Int      @map("order_id")
+  path       String
+  uploadedAt DateTime @default(now()) @map("uploaded_at")
+  
+  order      Order    @relation(fields: [orderId], references: [id])
+  @@map("photos")
+}
+
+model Notification {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  type      String
+  title     String
+  body      String
+  status    String    @default("PENDING")
+  createdAt DateTime  @default(now()) @map("created_at")
+  readAt    DateTime? @map("read_at")
+  
+  user      User      @relation(fields: [userId], references: [id])
+  @@map("notifications")
+}
+
+model Payment {
+  id          Int       @id @default(autoincrement())
+  orderId     Int       @map("order_id")
+  userId      Int       @map("user_id")
+  amount      Decimal   @db.Decimal(10, 2)
+  provider    String    @default("yookassa")
+  yookassaId  String?   @unique @map("yookassa_id")
+  status      String    @default("pending")
+  paidAt      DateTime? @map("paid_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  order       Order     @relation(fields: [orderId], references: [id])
+  user        User      @relation(fields: [userId], references: [id])
+
+  @@index([orderId, status])
+  @@map("payments")
+}
